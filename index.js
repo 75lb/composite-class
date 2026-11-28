@@ -202,12 +202,17 @@ class Composite {
           throw new Error('can only mixInto a class') // TODO: use typical.isClass?
           // Object.defineProperty(TargetClass, name, sourceMethod)
         } else {
-          Object.defineProperty(TargetClass.prototype, name, sourceMethod)
+          if (TargetClass.prototype[name] === undefined) {
+            Object.defineProperty(TargetClass.prototype, name, sourceMethod)
+          } else {
+            console.error('[mixInto] Target method already exists, skipping: ' + name)
+          }
         }
       } else {
         console.error(`[Composite.mixInto] Method not found on class/object "${this.name}": `, name)
       }
     }
+    Object.defineProperty(TargetClass, 'mixInto', Object.getOwnPropertyDescriptor(Composite, 'mixInto'))
     return TargetClass
   }
 
