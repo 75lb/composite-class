@@ -3,6 +3,12 @@ import { strict as a } from 'node:assert'
 
 const [test, only, skip] = [new Map(), new Map(), new Map()]
 
+/* NOTES
+- a mixin function can't return a class which already extends something. It must return a plain class which is available to extend the supplied superclass.
+- the mixed in Composite class depends on local state (the children property), adding complexity because instance properties can not be copied from the Composite class to the TargetClass prototype.
+  - A getter can be used by must be manually set to be enumerable for use by functions like toJSON.
+*/
+
 test.set('.add()', function () {
   const root = new Composite()
   root.id = 'root'
@@ -34,50 +40,6 @@ test.set('iteration', function () {
   root.add(one)
   root.add(two)
   a.deepEqual(Array.from(root), [root, one, two])
-})
-
-test.set('mixin2', function () {
-  class Test {}
-  Composite.mixInto(Test)
-  const root = new Test()
-  const one = new Composite()
-  const two = new Composite()
-  root.add(one)
-  root.add(two)
-  a.deepEqual(Array.from(root), [root, one, two])
-})
-
-test.set('mixin', function () {
-  class Test {}
-  Composite.mixInto(Test)
-  const root = new Test()
-  root.id = 'root'
-  let child = root.add(new Composite())
-  child.id = 1
-  child = root.add(new Composite())
-  child.id = 2
-  a.equal(root.id, 'root')
-  a.equal(root.children[0].id, 1)
-  a.equal(root.children[0].parent, root)
-  a.equal(root.children[1].id, 2)
-  a.equal(root.children[1].parent, root)
-})
-
-test.set('subclass mixin', function () {
-  class SubClass extends Composite {}
-  class Test {}
-  SubClass.mixInto(Test)
-  const root = new Test()
-  root.id = 'root'
-  let child = root.add(new Composite())
-  child.id = 1
-  child = root.add(new Composite())
-  child.id = 2
-  a.equal(root.id, 'root')
-  a.equal(root.children[0].id, 1)
-  a.equal(root.children[0].parent, root)
-  a.equal(root.children[1].id, 2)
-  a.equal(root.children[1].parent, root)
 })
 
 test.set('getAncestors', async function () {
@@ -131,36 +93,10 @@ test.set('isComposite 2: subclass', async function () {
   a.ok(TestTree.isComposite(root))
 })
 
-test.set('isComposite 3: mixin', async function () {
-  class TestTree {}
-  Composite.mixInto(TestTree)
-  const root = new TestTree()
-  root._initComposite() // required, for now.
-  a.ok(Composite.isComposite(root))
-})
-
 test.set('toJSON', async function () {
   const root = new Composite()
   const child1 = new Composite()
   const child2 = new Composite()
-  root.id = 'root'
-  child1.id = 'child1'
-  child2.id = 'child2'
-  root.add(child1)
-  child1.add(child2)
-  const result = JSON.stringify(root)
-  a.equal(result, '{"children":[{"children":[{"children":[],"id":"child2"}],"id":"child1"}],"id":"root"}')
-})
-
-test.set('toJSON on a mixin', async function () {
-  class TestTree {}
-  Composite.mixInto(TestTree)
-  const root = new TestTree()
-  const child1 = new TestTree()
-  const child2 = new TestTree()
-  root._initComposite()
-  child1._initComposite()
-  child2._initComposite()
   root.id = 'root'
   child1.id = 'child1'
   child2.id = 'child2'

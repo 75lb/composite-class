@@ -39,7 +39,8 @@ class Composite {
     The child node to add
   ¬
   */
-  add (child) {
+  add (child) { /* TODO: Support adding multiple children.. add(child1, child2, ...) */
+    child._initComposite()
     if (!(Composite.isComposite(child))) throw new Error('can only add a Composite instance')
     child.parent = this
     this._initComposite()
@@ -184,9 +185,9 @@ class Composite {
   }
 
   /*
-   TODO: this method does not work from subclasses. E.g. create `class Contents extends Composite {}` then try Contents.mixInto. Doesn't work, needs to be `Composite.mixInto()`. This is a problem because treeLabel() expects you to subclass.
-
    TODO: Update this mixin function so it doesn't require the user to call _initComposite. The challenge is to copy the class field `children` property over to the TargetClass. See https://chat.qwen.ai/c/91669a7a-5e62-4108-a3cb-d312a76734e3
+
+  The mixin-only function removes the requirement for _initComposite but breaks support for multiple inheritance. Maybe roll back to the earlier configuration with mixInto and this.children as a getter, not a property. Getters are not enumerable, so will be ignored by JSON.stringify by default but this can be fixed: https://chat.qwen.ai/c/e9588d79-3ae8-487b-a949-5ea30414c92c.
 
    Params
      TargetClass | object | The target class (or constructor function) to receive the state machine behaviour.
@@ -212,12 +213,14 @@ class Composite {
         console.error(`[Composite.mixInto] Method not found on class/object "${this.name}": `, name)
       }
     }
+    /* Required for the mixInto to work correct from a subclass */
     Object.defineProperty(TargetClass, 'mixInto', Object.getOwnPropertyDescriptor(Composite, 'mixInto'))
+    Object.defineProperty(TargetClass, 'isComposite', Object.getOwnPropertyDescriptor(Composite, 'isComposite'))
     return TargetClass
   }
 
   static isComposite (item) {
-    return item && item.children && item.add && item.level && item.root
+    return (item && item.children && item.add && item.level && item.root) !== undefined
   }
 }
 
