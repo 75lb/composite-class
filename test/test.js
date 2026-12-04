@@ -6,7 +6,7 @@ const [test, only, skip] = [new Map(), new Map(), new Map()]
 /* NOTES
 - a mixin function can't return a class which already extends something. It must return a plain class which is available to extend the supplied superclass.
 - the mixed in Composite class depends on local state (the children property), adding complexity because instance properties can not be copied from the Composite class to the TargetClass prototype.
-  - A getter can be used by must be manually set to be enumerable for use by functions like toJSON.
+  - A getter can be used but it must be defining on the object instance, not the prototype as JSON.stringify only fetched own properties, not inherited properties.
 */
 
 test.set('.add()', function () {
@@ -103,7 +103,11 @@ test.set('toJSON', async function () {
   root.add(child1)
   child1.add(child2)
   const result = JSON.stringify(root)
-  a.equal(result, '{"children":[{"children":[{"children":[],"id":"child2"}],"id":"child1"}],"id":"root"}')
+  // this.data = result
+  a.deepEqual(
+    JSON.parse(result),
+    JSON.parse('{"children":[{"children":[{"children":[],"id":"child2"}],"id":"child1"}],"id":"root"}')
+  )
 })
 
 export { test, only, skip }

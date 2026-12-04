@@ -17,10 +17,25 @@ const composite = new Composite()
 id: Something
 */
 
+const _children = new WeakMap()
+
 class Composite {
   /* instance properties, not getters as they are not enumerable */
   children = []
   parent
+
+  // get children () {
+  //   if (_children.has(this)) {
+  //     return _children.get(this)
+  //   } else {
+  //     _children.set(this, [])
+  //     return _children.get(this)
+  //   }
+  // }
+
+  // set children (val) {
+  //   _children.set(this, val)
+  // }
 
   /*☭
   ### composite.add (child)
@@ -42,18 +57,6 @@ class Composite {
   add (child) { /* TODO: Support adding multiple children.. add(child1, child2, ...) */
     child._initComposite()
     if (!(Composite.isComposite(child))) throw new Error('can only add a Composite instance')
-    child.parent = this
-    this._initComposite()
-    this.children.push(child)
-    return child
-  }
-
-  /**
-   * @param {Composite} child - the child node to append
-   * @returns {Composite}
-   */
-  append (child) {
-    if (!(Composite.isComposite(child))) throw new Error('can only append a Composite instance')
     child.parent = this
     this._initComposite()
     this.children.push(child)
@@ -148,10 +151,6 @@ class Composite {
     }
   }
 
-  find (fn) {
-    return Array.from(this).find(fn)
-  }
-
   /**
    * Used by node's `util.inspect`. Deletes the `parent` property to prevent the console.log output becoming extremely cluttered.
    */
@@ -185,19 +184,32 @@ class Composite {
   }
 
   /*
-   TODO: Update this mixin function so it doesn't require the user to call _initComposite. The challenge is to copy the class field `children` property over to the TargetClass. See https://chat.qwen.ai/c/91669a7a-5e62-4108-a3cb-d312a76734e3
+  Composite.mixInto (TargetClass)
 
-  The mixin-only function removes the requirement for _initComposite but breaks support for multiple inheritance. Maybe roll back to the earlier configuration with mixInto and this.children as a getter, not a property. Getters are not enumerable, so will be ignored by JSON.stringify by default but this can be fixed: https://chat.qwen.ai/c/e9588d79-3ae8-487b-a949-5ea30414c92c.
+  Updates an existing class, whereas mixin-only creates a new class.
+
+  TODO: Update this mixin function so it doesn't require the user to call _initComposite. The challenge is to copy the class field `children` property over to the TargetClass. See https://chat.qwen.ai/c/91669a7a-5e62-4108-a3cb-d312a76734e3
 
    Params
      TargetClass | object | The target class (or constructor function) to receive the state machine behaviour.
    */
   static mixInto (TargetClass) {
-    for (const name of ['_initComposite', 'add', 'append', 'prepend', 'remove', 'level', 'getNodeCount', 'tree', 'treeLabel', 'root', Symbol.for('nodejs.util.inspect.custom'), 'getAncestors', Symbol.iterator, 'toJSON']) {
-      /* TODO: on a subclass, the source method will not be found - it's on the base class. You can fix this by using Composite.mixInto instead of SubClass.mixInto but that fails to copy over the overriden work on SubClass.
-      Fix? Reference Composite directly instead of `this`.
-       */
-      const sourceMethod = Object.getOwnPropertyDescriptor(Composite.prototype, name)
+    // TargetClass = class extends TargetClass {
+    //   children = []
+    // }
+    // for (const name of ['children', '_initComposite', 'add', 'prepend', 'remove', 'level', 'getNodeCount', 'tree', 'treeLabel', 'root', Symbol.for('nodejs.util.inspect.custom'), 'getAncestors', Symbol.iterator, 'toJSON']) {
+
+    function getFirstInPrototypeChain (Cls, name) {
+      if (Object.hasOwn(Cls.prototype, name)) {
+        return Object.getOwnPropertyDescriptor(Cls.prototype, name)
+      } else {
+        return getFirstInPrototypeChain(Object.getPrototypeOf(Cls), name)
+      }
+    }
+
+    for (const name of ['_initComposite', 'add', 'prepend', 'remove', 'level', 'getNodeCount', 'tree', 'treeLabel', 'root', Symbol.for('nodejs.util.inspect.custom'), 'getAncestors', Symbol.iterator, 'toJSON']) {
+      /* If */
+      const sourceMethod = getFirstInPrototypeChain(this, name)
       if (sourceMethod) {
         if (TargetClass.prototype === undefined) {
           throw new Error('can only mixInto a class') // TODO: use typical.isClass?
@@ -214,15 +226,16 @@ class Composite {
       }
     }
     /* Required for the mixInto to work correct from a subclass */
+    /* TODO: support mixInto and isComposite overwrites? */
     Object.defineProperty(TargetClass, 'mixInto', Object.getOwnPropertyDescriptor(Composite, 'mixInto'))
     Object.defineProperty(TargetClass, 'isComposite', Object.getOwnPropertyDescriptor(Composite, 'isComposite'))
     return TargetClass
   }
 
+  /* Using duck-typing as instanceof is not guaranteed */
   static isComposite (item) {
     return (item && item.children && item.add && item.level && item.root) !== undefined
   }
 }
-
 
 export default Composite
