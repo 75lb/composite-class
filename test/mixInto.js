@@ -55,24 +55,10 @@ test.set('invoking mixInto from a Composite subclass', function () {
   a.equal(root.children[1].parent, root)
 })
 
-test.set('isComposite fails until either _initComposite or a prototype method is invoked', async function () {
-  class TestTree {}
-  Composite.mixInto(TestTree)
-  let root = new TestTree()
-  a.equal(TestTree.isComposite(root), false)
-  root._initComposite()
-  a.equal(TestTree.isComposite(root), true)
-  root = new TestTree()
-  a.equal(TestTree.isComposite(root), false)
-  root.add(new TestTree())
-  a.equal(TestTree.isComposite(root), true)
-})
-
 test.set('isComposite 3: mixin', async function () {
   class TestTree {}
   Composite.mixInto(TestTree)
   const root = new TestTree()
-  root._initComposite() // required, for now.
   a.ok(Composite.isComposite(root))
   a.ok(TestTree.isComposite(root))
 })
@@ -83,9 +69,6 @@ test.set('toJSON on a mixin', async function () {
   const root = new TestTree()
   const child1 = new TestTree()
   const child2 = new TestTree()
-  root._initComposite()
-  child1._initComposite()
-  child2._initComposite()
   root.id = 'root'
   child1.id = 'child1'
   child2.id = 'child2'
@@ -105,9 +88,6 @@ test.set('toJSON on a subclass of a mixin', async function () {
   const root = new SubClass()
   const child1 = new SubClass()
   const child2 = new SubClass()
-  root._initComposite()
-  child1._initComposite()
-  child2._initComposite()
   root.id = 'root'
   child1.id = 'child1'
   child2.id = 'child2'
@@ -133,7 +113,6 @@ test.set('dual inheritance: mix Composite into a SubClass, all type checks pass'
   a.equal(classB instanceof Composite, false)
   a.equal(classB.classA, true)
   a.equal(classB.classB, true)
-  classB._initComposite() // TODO: needs to work without this
   a.deepEqual(classB.children, [])
   a.equal(Composite.isComposite(classB), true)
 })

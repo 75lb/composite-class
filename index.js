@@ -20,22 +20,20 @@ id: Something
 const _children = new WeakMap()
 
 class Composite {
-  /* instance properties, not getters as they are not enumerable */
-  children = []
   parent
 
-  // get children () {
-  //   if (_children.has(this)) {
-  //     return _children.get(this)
-  //   } else {
-  //     _children.set(this, [])
-  //     return _children.get(this)
-  //   }
-  // }
+  get children () {
+    if (_children.has(this)) {
+      return _children.get(this)
+    } else {
+      _children.set(this, [])
+      return _children.get(this)
+    }
+  }
 
-  // set children (val) {
-  //   _children.set(this, val)
-  // }
+  set children (val) {
+    _children.set(this, val)
+  }
 
   /*☭
   ### composite.add (child)
@@ -55,13 +53,13 @@ class Composite {
   ¬
   */
   add (child) { /* TODO: Support adding multiple children.. add(child1, child2, ...) */
-    child._initComposite()
     if (!(Composite.isComposite(child))) throw new Error('can only add a Composite instance')
     child.parent = this
-    this._initComposite()
     this.children.push(child)
     return child
   }
+
+  /* TODO: Remove less-used methods like prepend to an optional "extra features" mixin? */
 
   /**
    * @param {Composite} child - the child node to prepend
@@ -70,7 +68,6 @@ class Composite {
   prepend (child) {
     if (!(Composite.isComposite(child))) throw new Error('can only prepend a Composite instance')
     child.parent = this
-    this._initComposite()
     this.children.unshift(child)
     return child
   }
@@ -80,7 +77,6 @@ class Composite {
    * @returns {Composite}
    */
   remove (child) {
-    this._initComposite()
     return this.children.splice(this.children.indexOf(child), 1)
   }
 
@@ -144,7 +140,6 @@ class Composite {
    * default iteration strategy
    */
   * [Symbol.iterator] () {
-    this._initComposite()
     yield this
     for (const child of this.children) {
       yield * child
@@ -168,13 +163,6 @@ class Composite {
     }
   }
 
-  /* Required because Composite behaviour can be mixed into a target class, instances of which will not have `children` set by default. */
-  /* TODO: make this private, or a Symbol, some non-enumerable not visible to the user */
-  /* TODO: remove this requirement.. could it be executed by a Proxy wrapper on set of root.id or similar? */
-  _initComposite () {
-    this.children = this.children || []
-  }
-
   toJSON () {
     const clone = Object.assign({}, this)
     /* Remove cicular references */
@@ -194,11 +182,6 @@ class Composite {
      TargetClass | object | The target class (or constructor function) to receive the state machine behaviour.
    */
   static mixInto (TargetClass) {
-    // TargetClass = class extends TargetClass {
-    //   children = []
-    // }
-    // for (const name of ['children', '_initComposite', 'add', 'prepend', 'remove', 'level', 'getNodeCount', 'tree', 'treeLabel', 'root', Symbol.for('nodejs.util.inspect.custom'), 'getAncestors', Symbol.iterator, 'toJSON']) {
-
     function getFirstInPrototypeChain (Cls, name) {
       if (Object.hasOwn(Cls.prototype, name)) {
         return Object.getOwnPropertyDescriptor(Cls.prototype, name)
@@ -207,13 +190,11 @@ class Composite {
       }
     }
 
-    for (const name of ['_initComposite', 'add', 'prepend', 'remove', 'level', 'getNodeCount', 'tree', 'treeLabel', 'root', Symbol.for('nodejs.util.inspect.custom'), 'getAncestors', Symbol.iterator, 'toJSON']) {
-      /* If */
+    for (const name of ['children', 'add', 'prepend', 'remove', 'level', 'getNodeCount', 'tree', 'treeLabel', 'root', Symbol.for('nodejs.util.inspect.custom'), 'getAncestors', Symbol.iterator, 'toJSON']) {
       const sourceMethod = getFirstInPrototypeChain(this, name)
       if (sourceMethod) {
         if (TargetClass.prototype === undefined) {
           throw new Error('can only mixInto a class') // TODO: use typical.isClass?
-          // Object.defineProperty(TargetClass, name, sourceMethod)
         } else {
           if (TargetClass.prototype[name] === undefined) {
             Object.defineProperty(TargetClass.prototype, name, sourceMethod)
